@@ -126,7 +126,14 @@ document.querySelector("#adminLoginForm").addEventListener("submit", async (e) =
 
     masquerEspaces();
 
-    document.querySelector("#adminDashboard").hidden = false;
+    const adminDashboard = document.querySelector("#adminDashboard");
+    adminDashboard.hidden = false;
+
+    // Revenir automatiquement au tableau de bord après la connexion.
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      adminDashboard.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
 
     message.textContent =
       "Connexion réussie. Bienvenue dans votre espace gérant !";
