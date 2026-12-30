@@ -1,4 +1,4 @@
-const CACHE_NAME = "cop-management-v19";
+const CACHE_NAME = "cop-management-v20";
 
 const FILES = [
 "./",
