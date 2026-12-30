@@ -1198,3 +1198,119 @@ if ("serviceWorker" in navigator) {
   });
 
 }
+
+
+// ASSISTANT INTELLIGENT COP — ouverture, contrôle d'accès et conversation
+(() => {
+  const openButtons = document.querySelectorAll("[data-open-cop-assistant]");
+  const panel = document.getElementById("copAssistantPanel");
+  const closeButton = document.getElementById("copAssistantClose");
+  const form = document.getElementById("copAssistantForm");
+  const input = document.getElementById("copAssistantInput");
+  const messages = document.getElementById("copAssistantMessages");
+  const status = document.getElementById("copAssistantStatus");
+  const sendButton = document.getElementById("copAssistantSend");
+  const assistantUrl = "https://cop-management-ai.gaelwania.workers.dev/";
+
+  if (!panel || !closeButton || !form || !input || !messages || !status || !sendButton) {
+    console.warn("Assistant COP : éléments de conversation incomplets.");
+    return;
+  }
+
+  function ajouterMessage(texte, type) {
+    const bubble = document.createElement("div");
+    bubble.className = "cop-chat-bubble " + (type === "user" ? "cop-chat-user" : "cop-chat-bot");
+    bubble.textContent = texte;
+    messages.appendChild(bubble);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function ouvrirAssistant() {
+    try {
+      if (!auth.currentUser) {
+        status.textContent = "Veuillez vous connecter à votre espace gérant pour utiliser l'assistant.";
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      const profil = await getDoc(doc(db, "users", auth.currentUser.uid));
+      const role = profil.exists() ? String(profil.data().role || "").trim().toLowerCase() : "";
+      if (role !== "admin") {
+        status.textContent = "Accès réservé au gérant. Votre compte n'est pas autorisé.";
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      panel.hidden = false;
+      status.textContent = "Assistant prêt. Posez votre question professionnelle.";
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      input.focus();
+    } catch (error) {
+      console.error("Contrôle d'accès assistant COP :", error);
+      status.textContent = "Impossible de vérifier votre autorisation. Reconnectez-vous puis réessayez.";
+    }
+  }
+
+  openButtons.forEach(button => button.addEventListener("click", ouvrirAssistant));
+  closeButton.addEventListener("click", () => {
+    panel.hidden = true;
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const question = input.value.trim();
+    if (!question) return;
+    if (!auth.currentUser) {
+      status.textContent = "Votre session a expiré. Reconnectez-vous.";
+      return;
+    }
+    sendButton.disabled = true;
+    sendButton.textContent = "Envoi...";
+    ajouterMessage(question, "user");
+    input.value = "";
+    status.textContent = "L'assistant prépare sa réponse...";
+    try {
+      const profil = await getDoc(doc(db, "users", auth.currentUser.uid));
+      if (!profil.exists() || String(profil.data().role || "").trim().toLowerCase() !== "admin") {
+        throw new Error("Accès réservé au gérant.");
+      }
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch(assistantUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+          message: question,
+          prompt: question,
+          userId: auth.currentUser.uid,
+          role: "admin",
+          application: "COP MANAGEMENT"
+        })
+      });
+      const raw = await response.text();
+      let data = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = { text: raw }; }
+      if (!response.ok) {
+        const detail = data.error || data.message || ("Erreur serveur HTTP " + response.status);
+        throw new Error(detail);
+      }
+      const answer = data.reply || data.response || data.answer || data.text ||
+        (data.candidates && data.candidates[0] && data.candidates[0].content &&
+         data.candidates[0].content.parts && data.candidates[0].content.parts.map(part => part.text || "").join("\n")) ||
+        "";
+      if (!answer) throw new Error("Le serveur a répondu, mais aucun texte de réponse n'a été reçu. Le format du Worker doit être vérifié.");
+      ajouterMessage(String(answer), "bot");
+      status.textContent = "Réponse reçue.";
+    } catch (error) {
+      console.error("Assistant COP :", error);
+      ajouterMessage("Je n'ai pas pu obtenir de réponse. " + (error.message || "Vérifiez la connexion au serveur IA."), "bot");
+      status.textContent = "Connexion à l'assistant à vérifier.";
+    } finally {
+      sendButton.disabled = false;
+      sendButton.textContent = "Envoyer";
+      input.focus();
+    }
+  });
+})();
