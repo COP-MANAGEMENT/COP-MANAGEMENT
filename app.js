@@ -50,8 +50,12 @@ const employeeAuth = getAuth(employeeApp);
 
 // AFFICHAGE DES ESPACES
 function masquerEspaces() {
+  // Ne pas masquer #accueil : le tableau de bord gérant et l'espace
+  // employé sont placés à l'intérieur de cette section.
+  const accueilVisuel = document.querySelector("#accueil .home-hero");
+  if (accueilVisuel) accueilVisuel.hidden = true;
+
   const sections = [
-    "accueil",
     "connexion-gerant",
     "connexion-employe",
     "adminDashboard",
@@ -580,7 +584,7 @@ window.deconnexionAdmin = async function () {
 
     masquerEspaces();
 
-    document.querySelector("#accueil").hidden = false;
+    document.querySelector("#accueil .home-hero").hidden = false;
 
     document.querySelector("#adminEmail").value = "";
     document.querySelector("#adminPassword").value = "";
@@ -604,7 +608,7 @@ window.deconnexionEmploye = async function () {
 
     masquerEspaces();
 
-    document.querySelector("#accueil").hidden = false;
+    document.querySelector("#accueil .home-hero").hidden = false;
 
     document.querySelector("#employeeMatricule").value = "";
     document.querySelector("#employeePassword").value = "";
